@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pagos-deployment
+  labels:
+    app: pagos-deployment
+spec:
+  selector:
+    matchLabels:
+      app: pagos-deployment
+  replicas: 2
+  template:
+    metadata:
+      labels:
+        app: pagos-deployment
+    spec:
+      containers:
+      - name: pagos-service
+        image: imoreira25/ting2_pagos
+        ports:
+            - containerPort: 8084
+        env:
+        - name: spring.cloud.config.uri
+          value: http://config-service:8081
+        - name: spring.config.import
+          value: optional:configserver:http://config-service:8081
+        - name: eureka.client.serviceUrl.defaultZone
+          value: http://eureka-service:8761/eureka
+        - name: EUREKA
+          value: eureka-service
+        - name: DB_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: postgres-db
+              key: host
+        - name: DB_NAME
+          valueFrom:
+            configMapKeyRef:
+              name: postgres-db
+              key: name
+        - name: DB_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: postgres-user-credentials
+              key: username
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: postgres-user-credentials
+              key: password
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pagos-service
+  labels:
+    app: pagos-service
+spec:
+  selector:
+    app: pagos-deployment
+  ports:
+    - protocol: TCP
+      port: 8084
+      targetPort: 8084
+  type: LoadBalancer
